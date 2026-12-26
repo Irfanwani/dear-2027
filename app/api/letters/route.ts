@@ -123,6 +123,7 @@ async function claimPremiumOrder(body: Record<string, unknown>): Promise<Respons
     );
   }
 
+  let fallbackEmail: string | null = null;
   if (order.status !== "paid") {
     const paymentId = typeof body.razorpay_payment_id === "string" ? body.razorpay_payment_id : "";
     const rzpOrderId = typeof body.razorpay_order_id === "string" ? body.razorpay_order_id : "";
@@ -161,8 +162,9 @@ async function claimPremiumOrder(body: Record<string, unknown>): Promise<Respons
     await markOrderPaid(order.id, paymentId);
     order.status = "paid";
     order.razorpay_payment_id = paymentId;
+    fallbackEmail = payment.email ?? null;
   }
 
-  const letter = await createLetterFromOrder(order);
+  const letter = await createLetterFromOrder(order, { fallbackEmail });
   return Response.json({ token: letter.token }, { status: 201 });
 }

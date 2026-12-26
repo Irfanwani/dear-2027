@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "db:studio": "node scripts/db-peek.mjs"
+    "db:studio": "node scripts/db-peek.mjs",
+    "db:prod": "vercel env pull .data/.env.production --environment production --yes >/dev/null && node --env-file=.data/.env.production scripts/db-peek.mjs"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

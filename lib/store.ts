@@ -278,6 +278,14 @@ export async function getOrderById(id: string): Promise<OrderRow | null> {
   return rows[0] ?? null;
 }
 
+export async function getOrderByRazorpayOrderId(razorpayOrderId: string): Promise<OrderRow | null> {
+  const rows = await query<OrderRow>(
+    `SELECT * FROM orders WHERE razorpay_order_id = ? LIMIT 1`,
+    [razorpayOrderId],
+  );
+  return rows[0] ?? null;
+}
+
 export async function markOrderPaid(orderId: string, paymentId: string): Promise<void> {
   await execute(
     `UPDATE orders SET status = 'paid', razorpay_payment_id = ?, paid_at = ? WHERE id = ?`,

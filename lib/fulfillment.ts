@@ -14,7 +14,10 @@ import { validateDraft } from "./validation";
  * Turn a paid order into a sealed premium letter, exactly once.
  * Safe to call again with the same order (idempotent via deterministic id).
  */
-export async function createLetterFromOrder(order: OrderRow): Promise<LetterMetaRow> {
+export async function createLetterFromOrder(
+  order: OrderRow,
+  opts: { fallbackEmail?: string | null } = {},
+): Promise<LetterMetaRow> {
   const letterId = `ord_${order.id}`;
   const existing = await getLetterMetaById(letterId);
   if (existing) {
@@ -53,7 +56,12 @@ export async function createLetterFromOrder(order: OrderRow): Promise<LetterMeta
   await setOrderLetter(order.id, letter.id);
 
   try {
-    await deliverLetterEmails({ letter, emails: check.draft.emails, siteUrl: getSiteUrl() });
+    await deliverLetterEmails({
+      letter,
+      emails: check.draft.emails,
+      siteUrl: getSiteUrl(),
+      fallbackEmail: opts.fallbackEmail ?? null,
+    });
   } catch (err) {
     console.error("[fulfillment] email delivery failed", err);
   }

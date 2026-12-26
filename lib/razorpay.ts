@@ -14,6 +14,8 @@ export interface RazorpayPayment {
   amount: number;
   currency: string;
   status: string;
+  email?: string | null;
+  contact?: string | null;
 }
 
 export function isRazorpayConfigured(): boolean {
@@ -76,6 +78,28 @@ export async function fetchRazorpayPayment(paymentId: string): Promise<RazorpayP
     return null;
   }
   return (await res.json()) as RazorpayPayment;
+}
+
+export function isRazorpayWebhookConfigured(): boolean {
+  return Boolean(process.env.RAZORPAY_WEBHOOK_SECRET);
+}
+
+/**
+ * Verify a Razorpay webhook: the `X-Razorpay-Signature` header is an HMAC-SHA256
+ * of the raw request body using the webhook secret configured in the dashboard.
+ */
+export function verifyRazorpayWebhookSignature(rawBody: string, signature: string): boolean {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret || !signature) return false;
+  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(signature, "utf8");
+  if (a.length !== b.length) return false;
+  try {
+    return timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
 
 export function verifyRazorpaySignature(input: {

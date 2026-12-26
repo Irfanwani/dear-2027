@@ -264,9 +264,12 @@ export async function deliverLetterEmails(args: {
   letter: LetterMetaRow;
   emails: string[];
   siteUrl: string;
+  /** Payer email from Razorpay, used only when the writer added no emails of their own. */
+  fallbackEmail?: string | null;
 }): Promise<void> {
   if (!isEmailConfigured()) return;
   const { letter, emails, siteUrl } = args;
+  const fallbackEmail = args.fallbackEmail?.trim() || "";
   const url = `${siteUrl.replace(/\/+$/, "")}/l/${letter.token}`;
   const revealAtMs = new Date(letter.reveal_at).getTime();
   const now = Date.now();
@@ -275,7 +278,7 @@ export async function deliverLetterEmails(args: {
   const jobs: Promise<void>[] = [];
 
   if (letter.kind === "self") {
-    const email = emails[0];
+    const email = emails[0] || fallbackEmail;
     if (!email) return;
     jobs.push(
       (async () => {
@@ -330,6 +333,29 @@ export async function deliverLetterEmails(args: {
             email,
             status: result.status,
             error: result.error,
+          });
+        })(),
+      );
+    }
+
+    // No recipient emails were added: send the payer their own copy of the
+    // private link so a closed tab never loses a paid letter.
+    if (emails.length === 0 && fallbackEmail) {
+      jobs.push(
+        (async () => {
+          const confirm = senderConfirmationEmail(letter, url, false);
+          const confirmation = await sendViaResend({
+            to: fallbackEmail,
+            subject: confirm.subject,
+            html: confirm.html,
+            text: confirm.text,
+          });
+          await insertRecipient({
+            letterId: letter.id,
+            kind: "confirmation",
+            email: fallbackEmail,
+            status: confirmation.status,
+            error: confirmation.error,
           });
         })(),
       );
