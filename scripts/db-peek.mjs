@@ -5,7 +5,8 @@
  *   npm run db:studio            → counts + latest rows
  *   npm run db:studio letters    → all letters (tokens included)
  *   npm run db:studio wishes     → all wishes
- *   npm run db:studio orders     → all orders
+ *   npm run db:studio recipients → all recipient delivery rows
+ *   npm run db:studio visitors   → visitor counter rows
  *   npm run db:studio unlock <token>   → move a letter's reveal_at into the past (local testing)
  *   npm run db:studio relock <token>   → reset reveal_at to its proper midnight
  */
@@ -62,7 +63,7 @@ async function main() {
 
   if (command === "letters") {
     const rows = await all(
-      "SELECT id, token, year, tier, kind, theme, sender_name, recipient_name, length(message) AS chars, reveal_at, payment_id, created_at FROM letters ORDER BY created_at DESC",
+      "SELECT id, token, year, tier, kind, theme, sender_name, recipient_name, length(message) AS chars, reveal_at, created_at FROM letters ORDER BY created_at DESC",
     );
     console.table(rows);
     return;
@@ -74,10 +75,8 @@ async function main() {
     return;
   }
 
-  if (command === "orders") {
-    const rows = await all(
-      "SELECT id, razorpay_order_id, razorpay_payment_id, amount, status, letter_id, created_at, paid_at FROM orders ORDER BY created_at DESC",
-    );
+  if (command === "visitors") {
+    const rows = await all("SELECT visitor_hash, first_seen, last_seen FROM visitors ORDER BY first_seen DESC LIMIT 50");
     console.table(rows);
     return;
   }
@@ -90,7 +89,7 @@ async function main() {
 
   // summary
   const [counts] = await all(
-    "SELECT (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM wishes) AS wishes, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM recipients) AS recipients",
+    "SELECT (SELECT COUNT(*) FROM letters) AS letters, (SELECT COUNT(*) FROM wishes) AS wishes, (SELECT COUNT(*) FROM visitors) AS visitors, (SELECT COUNT(*) FROM recipients) AS recipients",
   );
   console.log("Counts:", counts);
   console.log("\nLatest letters:");
@@ -101,10 +100,8 @@ async function main() {
   );
   console.log("\nLatest wishes:");
   console.table(await all("SELECT text, author, created_at FROM wishes ORDER BY created_at DESC LIMIT 10"));
-  console.log("\nLatest orders:");
-  console.table(
-    await all("SELECT id, razorpay_order_id, razorpay_payment_id, amount, status, letter_id, created_at FROM orders ORDER BY created_at DESC LIMIT 10"),
-  );
+  console.log("\nVisitors:");
+  console.log(`Total unique visitors: ${counts.visitors}`);
 }
 
 main().catch((err) => {

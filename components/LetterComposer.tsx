@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CONTACT_EMAIL, LIMITS, PREMIUM_MRP_INR, PREMIUM_PRICE_INR } from "@/lib/config";
+import { LIMITS, UNLOCK_TTL_DAYS } from "@/lib/config";
 import { withAlpha } from "@/lib/envelope-svg";
+import { unlockShareText, whatsappUrl } from "@/lib/share";
 import { THEMES, getTheme, themeVars, type ThemeId } from "@/lib/themes";
 import { formatRevealHuman } from "@/lib/time";
-import { draftRequiresPremium, validateDraft, type LetterKind, type NormalizedDraft } from "@/lib/validation";
+import { draftRequiresUnlock, validateDraft, type LetterKind, type NormalizedDraft } from "@/lib/validation";
 import { EnvelopeCard } from "./EnvelopeCard";
 import {
+  ArrowUpRight,
+  Check,
+  Copy,
   Heart,
   Lock,
   Plus,
@@ -17,6 +21,7 @@ import {
   Sparkle,
   Trash,
   User,
+  WhatsApp,
   XIcon,
 } from "./icons";
 
@@ -26,49 +31,19 @@ interface LetterComposerProps {
   year: number;
   revealAt: string;
   siteUrl: string;
-  payments: { configured: boolean; demo: boolean };
   emailConfigured: boolean;
 }
 
-interface RazorpaySuccessResponse {
-  razorpay_payment_id?: string;
-  razorpay_order_id?: string;
-  razorpay_signature?: string;
-}
+type Phase = "idle" | "sealing";
 
-interface RazorpayInstance {
-  open: () => void;
-  on: (event: string, callback: (payload: unknown) => void) => void;
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
-  }
-}
-
-type Phase = "idle" | "order" | "checkout" | "sealing";
+type ShareVia = "whatsapp" | "copy" | "share";
 
 interface AlertState {
   type: "error" | "info" | "success";
   text: string;
 }
 
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.dataset.razorpay = "true";
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
+const UNLOCK_STORAGE_KEY = "dear2027.unlock.v1";
 
 function StepTitle({ step, title, subtitle }: { step: number; title: string; subtitle?: string }) {
   return (
@@ -84,18 +59,25 @@ function StepTitle({ step, title, subtitle }: { step: number; title: string; sub
   );
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 export function LetterComposer({
   defaultKind,
   defaultTheme = "midnight",
   year,
-  revealAt,
-  payments,
+  siteUrl,
   emailConfigured,
 }: LetterComposerProps) {
   const router = useRouter();
   const honeypotRef = useRef<HTMLInputElement>(null);
-  const paidRef = useRef(false);
-  const claimingRef = useRef(false);
+  const unlockRef = useRef<HTMLDivElement>(null);
+  const scrollOnOpenRef = useRef(false);
 
   const [kind, setKind] = useState<LetterKind>(defaultKind);
   const [senderName, setSenderName] = useState("");
@@ -109,22 +91,85 @@ export function LetterComposer({
   const [phase, setPhase] = useState<Phase>("idle");
   const [alert, setAlert] = useState<AlertState | null>(null);
 
+  // Share-to-unlock state
+  const [unlocked, setUnlocked] = useState(false);
+  const [unlockToken, setUnlockToken] = useState<string | null>(null);
+  const [pendingTheme, setPendingTheme] = useState<ThemeId | null>(() =>
+    getTheme(defaultTheme).unlock ? defaultTheme : null,
+  );
+  const [showUnlock, setShowUnlock] = useState(() => Boolean(getTheme(defaultTheme).unlock));
+  const [sharedVia, setSharedVia] = useState<ShareVia | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [unlocking, setUnlocking] = useState(false);
+  const [canNativeShare, setCanNativeShare] = useState(false);
+
+  // Restore a previous share-to-unlock pass on this device.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(UNLOCK_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { token?: unknown; expiresAt?: unknown };
+      const expiresMs = typeof parsed.expiresAt === "string" ? Date.parse(parsed.expiresAt) : NaN;
+      if (typeof parsed.token === "string" && parsed.token && Number.isFinite(expiresMs) && expiresMs > Date.now()) {
+        setUnlockToken(parsed.token);
+        setUnlocked(true);
+      } else {
+        window.localStorage.removeItem(UNLOCK_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore unreadable storage — the user can simply share again.
+    }
+  }, []);
+
+  useEffect(() => {
+    setCanNativeShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
+  }, []);
+
+  useEffect(() => {
+    if (!showUnlock || !scrollOnOpenRef.current) return;
+    scrollOnOpenRef.current = false;
+    const node = unlockRef.current;
+    if (!node) return;
+    node.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "center",
+    });
+  }, [showUnlock]);
+
   const selectedTheme = getTheme(theme);
   const charCount = message.length;
   const trimmedMessageLength = message.trim().length;
   const trimmedEmails = useMemo(() => emails.map((e) => e.trim()).filter(Boolean), [emails]);
 
-  const requiresPremium =
-    selectedTheme.premium ||
-    trimmedMessageLength > LIMITS.freeMessageChars ||
-    (kind === "other" && trimmedEmails.length > LIMITS.freeRecipients);
+  const requiresUnlock =
+    !unlocked &&
+    (selectedTheme.unlock ||
+      trimmedMessageLength > LIMITS.freeMessageChars ||
+      (kind === "other" && trimmedEmails.length > LIMITS.freeRecipients));
 
-  const premiumUnavailable = requiresPremium && !payments.configured && !payments.demo;
   const busy = phase !== "idle";
-  const maxChars = requiresPremium ? LIMITS.premiumMessageChars : LIMITS.freeMessageChars;
+  const maxChars =
+    unlocked || charCount > LIMITS.freeMessageChars
+      ? LIMITS.unlockedMessageChars
+      : LIMITS.freeMessageChars;
+  const overFreeLimit = charCount > LIMITS.freeMessageChars;
 
   const cleanSender = senderName.trim() || "You";
   const cleanRecipient = recipientName.trim() || "you";
+
+  function openUnlockPanel(scroll = true) {
+    if (showUnlock && unlockRef.current) {
+      if (scroll) {
+        unlockRef.current.scrollIntoView({
+          behavior: prefersReducedMotion() ? "auto" : "smooth",
+          block: "center",
+        });
+      }
+      return;
+    }
+    scrollOnOpenRef.current = scroll;
+    setShowUnlock(true);
+  }
 
   function chooseKind(next: LetterKind) {
     if (next === kind) return;
@@ -133,25 +178,157 @@ export function LetterComposer({
     setAlert(null);
   }
 
+  function chooseTheme(next: ThemeId) {
+    setTheme(next);
+    if (getTheme(next).unlock && !unlocked) {
+      setPendingTheme(next);
+      openUnlockPanel(true);
+    }
+  }
+
   function setEmailAt(index: number, value: string) {
     setEmails((prev) => prev.map((item, i) => (i === index ? value : item)));
   }
 
   function addEmail() {
-    setEmails((prev) => (prev.length >= LIMITS.premiumRecipients ? prev : [...prev, ""]));
+    if (!unlocked) {
+      setAlert({
+        type: "info",
+        text: `Adding more recipients is free — share Dear 2027 with a friend to unlock up to ${LIMITS.unlockedRecipients} recipients.`,
+      });
+      openUnlockPanel(true);
+      return;
+    }
+    setEmails((prev) => (prev.length >= LIMITS.unlockedRecipients ? prev : [...prev, ""]));
   }
 
   function removeEmail(index: number) {
     setEmails((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function sealFree(draft: NormalizedDraft) {
+  function markShared(via: ShareVia) {
+    setSharedVia(via);
+    setAlert(null);
+  }
+
+  async function copyInvite() {
+    const text = unlockShareText(siteUrl);
+    let ok = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(area);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setSharedVia("copy");
+      setCopiedInvite(true);
+      window.setTimeout(() => setCopiedInvite(false), 2600);
+    } else {
+      setAlert({
+        type: "error",
+        text: "Couldn't copy automatically — share on WhatsApp instead.",
+      });
+    }
+  }
+
+  async function nativeShare() {
+    try {
+      await navigator.share({
+        title: "Dear 2027",
+        text: unlockShareText(siteUrl),
+      });
+      markShared("share");
+    } catch {
+      // The person closed the share sheet — nothing to do, they can try again.
+    }
+  }
+
+  async function fireUnlockConfetti() {
+    try {
+      const confetti = (await import("canvas-confetti")).default;
+      confetti({
+        particleCount: 70,
+        spread: 65,
+        origin: { y: 0.6 },
+        colors: selectedTheme.confetti,
+        disableForReducedMotion: true,
+      });
+    } catch {
+      // Confetti is a nice-to-have.
+    }
+  }
+
+  async function confirmUnlock() {
+    if (!sharedVia || unlocking) return;
+    setUnlocking(true);
+    setAlert(null);
+    try {
+      const res = await fetch("/api/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ via: sharedVia }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { token?: string; expiresAt?: string; error?: string }
+        | null;
+      if (!res.ok || !data?.token || !data?.expiresAt) {
+        setAlert({ type: "error", text: data?.error || "Couldn't unlock right now. Please try again." });
+        return;
+      }
+      try {
+        window.localStorage.setItem(
+          UNLOCK_STORAGE_KEY,
+          JSON.stringify({ token: data.token, expiresAt: data.expiresAt }),
+        );
+      } catch {
+        // Storage can fail in private modes; the unlock still works for this session.
+      }
+      setUnlockToken(data.token);
+      setUnlocked(true);
+      setShowUnlock(false);
+      setSharedVia(null);
+      setCopiedInvite(false);
+      if (pendingTheme) {
+        setTheme(pendingTheme);
+        setPendingTheme(null);
+      }
+      setAlert({
+        type: "success",
+        text: `Unlocked! All 5 envelopes, ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to ${LIMITS.unlockedRecipients} recipients are yours — free.`,
+      });
+      void fireUnlockConfetti();
+    } catch {
+      setAlert({ type: "error", text: "Network hiccup — please check your connection and try again." });
+    } finally {
+      setUnlocking(false);
+    }
+  }
+
+  async function sealLetter(draft: NormalizedDraft) {
     setPhase("sealing");
     try {
       const res = await fetch("/api/letters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, unlockToken: unlocked && unlockToken ? unlockToken : undefined }),
       });
       const data = (await res.json().catch(() => null)) as
         | { token?: string; error?: string; code?: string }
@@ -160,9 +337,22 @@ export function LetterComposer({
         router.push(`/sealed/${data.token}`);
         return;
       }
-      if (res.status === 402 && data?.code === "PREMIUM_REQUIRED") {
+      if (res.status === 403 && data?.code === "UNLOCK_REQUIRED") {
+        try {
+          window.localStorage.removeItem(UNLOCK_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
         setPhase("idle");
-        await startPremiumCheckout(draft);
+        setUnlocked(false);
+        setUnlockToken(null);
+        setSharedVia(null);
+        if (getTheme(draft.theme).unlock) setPendingTheme(draft.theme);
+        setAlert({
+          type: "info",
+          text: "Your unlock needs a quick refresh — share Dear 2027 with a friend again to re-unlock. It's free.",
+        });
+        openUnlockPanel(true);
         return;
       }
       setPhase("idle");
@@ -173,147 +363,6 @@ export function LetterComposer({
     } catch {
       setPhase("idle");
       setAlert({ type: "error", text: "Network hiccup — please check your connection and try again." });
-    }
-  }
-
-  async function claimPremium(payload: Record<string, unknown>) {
-    setPhase("sealing");
-    try {
-      const res = await fetch("/api/letters", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { token?: string; error?: string; code?: string }
-        | null;
-      if (res.ok && data?.token) {
-        router.push(`/sealed/${data.token}`);
-        return;
-      }
-      claimingRef.current = false;
-      setPhase("idle");
-      setAlert({
-        type: "error",
-        text:
-          data?.error ||
-          `We couldn't confirm your payment. If money was deducted, write to ${CONTACT_EMAIL} and we'll fix it right away.`,
-      });
-    } catch {
-      claimingRef.current = false;
-      setPhase("idle");
-      setAlert({
-        type: "error",
-        text: `We couldn't confirm your payment. If money was deducted, write to ${CONTACT_EMAIL} and we'll fix it right away.`,
-      });
-    }
-  }
-
-  async function startPremiumCheckout(draft: NormalizedDraft) {
-    setPhase("order");
-    setAlert(null);
-    try {
-      const res = await fetch("/api/pay/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | {
-            orderId?: string;
-            razorpayOrderId?: string;
-            keyId?: string;
-            amount?: number;
-            currency?: string;
-            demo?: boolean;
-            error?: string;
-            code?: string;
-          }
-        | null;
-
-      if (!res.ok || !data?.orderId) {
-        setPhase("idle");
-        setAlert({
-          type: data?.code === "PAYMENTS_NOT_CONFIGURED" ? "info" : "error",
-          text: data?.error || "We couldn't start checkout. Please try again.",
-        });
-        return;
-      }
-
-      if (data.demo) {
-        await new Promise((resolve) => window.setTimeout(resolve, 700));
-        await claimPremium({ orderId: data.orderId, demo: true });
-        return;
-      }
-
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        setPhase("idle");
-        setAlert({
-          type: "error",
-          text: "Couldn't load Razorpay checkout. Check your connection and try again.",
-        });
-        return;
-      }
-
-      setPhase("checkout");
-      paidRef.current = false;
-      claimingRef.current = false;
-
-      const checkout = new window.Razorpay({
-        key: data.keyId,
-        amount: data.amount,
-        currency: data.currency || "INR",
-        name: `Dear ${year}`,
-        description: "Premium sealed letter",
-        order_id: data.razorpayOrderId,
-        prefill: { name: draft.senderName },
-        notes: { orderId: data.orderId },
-        theme: { color: "#f2c879" },
-        handler: (response: RazorpaySuccessResponse) => {
-          paidRef.current = true;
-          claimingRef.current = true;
-          setPhase("sealing");
-          void claimPremium({
-            orderId: data.orderId,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_order_id: response.razorpay_order_id,
-            razorpay_signature: response.razorpay_signature,
-          });
-        },
-        modal: {
-          ondismiss: () => {
-            if (!claimingRef.current && !paidRef.current) {
-              setPhase("idle");
-              setAlert({
-                type: "info",
-                text: "Payment cancelled — your letter isn't sealed yet. Try again, or pick the free Midnight envelope.",
-              });
-            }
-          },
-        },
-      });
-
-      checkout.on("payment.failed", (payload: unknown) => {
-        if (claimingRef.current) return;
-        const description = (payload as { error?: { description?: string } } | null)?.error
-          ?.description;
-        setPhase("idle");
-        setAlert({
-          type: "error",
-          text:
-            description ||
-            "The payment didn't go through. Nothing was charged — please try again.",
-        });
-      });
-
-      checkout.open();
-    } catch {
-      setPhase("idle");
-      setAlert({
-        type: "error",
-        text: "We couldn't start checkout. Please check your connection and try again.",
-      });
     }
   }
 
@@ -342,53 +391,48 @@ export function LetterComposer({
     const draft = check.draft;
     if (draft.website) return;
 
-    if (draftRequiresPremium(draft)) {
-      await startPremiumCheckout(draft);
-    } else {
-      await sealFree(draft);
+    if (draftRequiresUnlock(draft) && !unlocked) {
+      if (getTheme(draft.theme).unlock) setPendingTheme(draft.theme);
+      setAlert({
+        type: "info",
+        text: "One quick step: share Dear 2027 with a friend to unlock this letter — it's free.",
+      });
+      openUnlockPanel(true);
+      return;
     }
+
+    await sealLetter(draft);
   }
 
   let buttonContent: ReactNode;
-  if (phase === "order") {
-    buttonContent = (
-      <>
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#231804]/25 border-t-[#231804]" />
-        Opening secure checkout…
-      </>
-    );
-  } else if (phase === "checkout") {
-    buttonContent = (
-      <>
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#231804]/25 border-t-[#231804]" />
-        Waiting for payment…
-      </>
-    );
-  } else if (phase === "sealing") {
+  if (phase === "sealing") {
     buttonContent = (
       <>
         <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#231804]/25 border-t-[#231804]" />
         Sealing your letter…
       </>
     );
-  } else if (requiresPremium) {
+  } else if (requiresUnlock) {
     buttonContent = (
       <>
         <Sparkle className="h-4 w-4" />
-        Seal with Premium — ₹{PREMIUM_PRICE_INR}
-        <span className="ml-1 text-[0.78em] font-medium opacity-55 line-through">
-          ₹{PREMIUM_MRP_INR}
-        </span>
+        Unlock to seal — free
       </>
     );
   } else {
     buttonContent = (
       <>
         <Lock className="h-4 w-4" />
-        Seal my letter — Free
+        Seal my letter — free
       </>
     );
   }
+
+  const previewBadge = requiresUnlock
+    ? "Share to unlock"
+    : selectedTheme.unlock
+      ? "Unlocked"
+      : "Free";
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
@@ -519,7 +563,7 @@ export function LetterComposer({
                 ))}
               </div>
 
-              {kind === "other" && emails.length < LIMITS.premiumRecipients ? (
+              {kind === "other" && emails.length < LIMITS.unlockedRecipients ? (
                 <button
                   type="button"
                   onClick={addEmail}
@@ -527,9 +571,16 @@ export function LetterComposer({
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add another recipient
-                  <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider">
-                    Premium
-                  </span>
+                  {unlocked ? (
+                    <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider">
+                      Unlocked
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-gold/35 bg-gold/10 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider">
+                      <Lock className="h-2.5 w-2.5" />
+                      Share to unlock
+                    </span>
+                  )}
                 </button>
               ) : null}
 
@@ -569,11 +620,7 @@ export function LetterComposer({
               <label htmlFor="message">Your message</label>
               <span
                 className={`font-normal tabular-nums ${
-                  charCount > maxChars
-                    ? "text-rose-300"
-                    : charCount > LIMITS.freeMessageChars
-                      ? "text-gold"
-                      : "text-mist"
+                  !unlocked && overFreeLimit ? "text-gold" : "text-mist"
                 }`}
               >
                 {charCount.toLocaleString("en-IN")} / {maxChars.toLocaleString("en-IN")}
@@ -584,7 +631,7 @@ export function LetterComposer({
               name="message"
               className="field min-h-[190px]"
               rows={8}
-              maxLength={LIMITS.premiumMessageChars}
+              maxLength={LIMITS.unlockedMessageChars}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               placeholder={
@@ -594,11 +641,35 @@ export function LetterComposer({
               }
               aria-describedby="message-hint"
             />
-            <p id="message-hint" className="field-hint mt-2">
-              {charCount > LIMITS.freeMessageChars
-                ? `Over ${LIMITS.freeMessageChars} characters — Premium unlocks up to ${LIMITS.premiumMessageChars.toLocaleString("en-IN")} characters.`
-                : `Up to ${LIMITS.freeMessageChars} characters free · ${LIMITS.premiumMessageChars.toLocaleString("en-IN")} with Premium.`}
-            </p>
+            <div id="message-hint" className="mt-2 space-y-1.5">
+              {unlocked ? (
+                <p className="field-hint">
+                  Up to {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters unlocked — enjoy the
+                  room.
+                </p>
+              ) : overFreeLimit ? (
+                <>
+                  <p className="text-xs leading-relaxed text-gold-soft">
+                    Over {LIMITS.freeMessageChars} characters — share Dear 2027 with a friend to unlock up
+                    to {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openUnlockPanel(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold underline decoration-gold/40 underline-offset-4 transition hover:text-gold-soft"
+                  >
+                    <Sparkle className="h-3.5 w-3.5" />
+                    Share to unlock — free
+                  </button>
+                </>
+              ) : (
+                <p className="field-hint">
+                  Up to {LIMITS.freeMessageChars} characters free ·{" "}
+                  {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} when you share Dear 2027 with a
+                  friend.
+                </p>
+              )}
+            </div>
           </div>
         </section>
 
@@ -615,12 +686,13 @@ export function LetterComposer({
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             {THEMES.map((item) => {
               const selected = theme === item.id;
+              const locked = item.unlock && !unlocked;
               return (
                 <button
                   key={item.id}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setTheme(item.id)}
+                  onClick={() => chooseTheme(item.id)}
                   className={`group relative flex flex-col gap-2 rounded-2xl border p-2.5 text-left transition ${
                     selected
                       ? "border-gold/70 bg-gold/[0.08] shadow-[0_0_0_3px_rgba(242,200,121,0.12)]"
@@ -652,9 +724,10 @@ export function LetterComposer({
                   </span>
                   <span className="flex w-full items-center justify-between gap-1">
                     <span className="text-[0.82rem] font-semibold text-cream">{item.label}</span>
-                    {item.premium ? (
-                      <span className="rounded-full border border-gold/35 bg-gold/10 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-wider text-gold">
-                        Prem
+                    {locked ? (
+                      <span className="inline-flex items-center gap-0.5 rounded-full border border-gold/35 bg-gold/10 px-1.5 py-0.5 text-[0.56rem] font-bold uppercase tracking-wider text-gold">
+                        <Lock className="h-2.5 w-2.5" />
+                        Share
                       </span>
                     ) : (
                       <span className="rounded-full border border-white/15 px-1.5 py-0.5 text-[0.56rem] font-semibold uppercase tracking-wider text-mist">
@@ -668,36 +741,130 @@ export function LetterComposer({
           </div>
 
           <p className="field-hint">
-            Midnight is free.{" "}
-            <strong className="font-semibold text-gold-soft">Premium (₹{PREMIUM_PRICE_INR})</strong>{" "}
-            unlocks Golden, Rosé, Emerald &amp; Aurora envelopes, 2,500 characters and up to{" "}
-            {LIMITS.premiumRecipients} recipients.
+            {unlocked ? (
+              <>
+                <strong className="font-semibold text-emerald-200">Unlocked on this device.</strong> All 5
+                envelopes, {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to{" "}
+                {LIMITS.unlockedRecipients} recipients — free, for {UNLOCK_TTL_DAYS} days.
+              </>
+            ) : (
+              <>
+                Midnight is free forever. Share Dear 2027 with a friend to unlock Golden, Rosé, Emerald
+                &amp; Aurora envelopes, {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and
+                up to {LIMITS.unlockedRecipients} recipients —{" "}
+                <strong className="font-semibold text-gold-soft">free</strong>.
+              </>
+            )}
           </p>
 
-          {premiumUnavailable ? (
+          {!unlocked && showUnlock ? (
             <div
-              role="status"
-              className="flex items-start gap-3 rounded-2xl border border-gold/35 bg-gold/[0.08] px-4 py-3 text-sm leading-relaxed text-gold-soft"
+              ref={unlockRef}
+              className="relative overflow-hidden rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/[0.15] via-gold/[0.06] to-transparent p-4 sm:p-5"
             >
-              <Shield className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Premium checkout isn&apos;t open yet. Pick the free{" "}
-                <button
-                  type="button"
-                  onClick={() => setTheme("midnight")}
-                  className="font-semibold underline underline-offset-4"
-                >
-                  Midnight envelope
-                </button>{" "}
-                and keep your letter under {LIMITS.freeMessageChars} characters to seal it for free.
-              </span>
-            </div>
-          ) : null}
+              <div
+                className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-gold/20 blur-2xl"
+                aria-hidden="true"
+              />
+              <div className="relative">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="eyebrow inline-flex items-center gap-1.5 !text-gold">
+                    <Sparkle className="h-3.5 w-3.5" />
+                    Share to unlock · free
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowUnlock(false)}
+                    aria-label="Close unlock panel"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line text-mist transition hover:border-white/25 hover:text-cream"
+                  >
+                    <XIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
 
-          {payments.demo ? (
-            <p className="field-hint rounded-2xl border border-sky-400/25 bg-sky-400/[0.06] px-4 py-3 text-sky-100/80">
-              Demo mode is on: Premium checkout is simulated locally and no real payment is taken.
-            </p>
+                <h3 className="mt-2 font-display text-[1.7rem] leading-tight text-cream">
+                  Unlock all 5 envelopes — free
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-mist">
+                  Dear 2027 has no payments, ever. Share it with one friend who&apos;d love to write a
+                  letter too. That unlocks the Golden, Rosé, Emerald &amp; Aurora envelopes,{" "}
+                  {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to{" "}
+                  {LIMITS.unlockedRecipients} email recipients for {UNLOCK_TTL_DAYS} days on this device.
+                </p>
+
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <a
+                    href={whatsappUrl(unlockShareText(siteUrl))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => markShared("whatsapp")}
+                    className="btn btn-gold btn-sm w-full"
+                  >
+                    <WhatsApp className="h-4 w-4" />
+                    Share on WhatsApp
+                  </a>
+                  <button type="button" onClick={copyInvite} className="btn btn-ghost btn-sm w-full">
+                    {copiedInvite ? (
+                      <Check className="h-4 w-4 text-emerald-300" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                    {copiedInvite ? "Invite copied!" : "Copy invite"}
+                  </button>
+                  {canNativeShare ? (
+                    <button
+                      type="button"
+                      onClick={nativeShare}
+                      className="btn btn-ghost btn-sm w-full sm:col-span-2"
+                    >
+                      <ArrowUpRight className="h-4 w-4" />
+                      Share with another app
+                    </button>
+                  ) : null}
+                </div>
+
+                {sharedVia ? (
+                  <div className="mt-4 rounded-xl border border-gold/30 bg-black/25 p-3.5">
+                    <p className="text-xs leading-relaxed text-gold-soft">
+                      {sharedVia === "whatsapp"
+                        ? "WhatsApp opened with your invite — send it to a friend."
+                        : sharedVia === "copy"
+                          ? "Invite copied — paste it to a friend."
+                          : "Thanks for sharing!"}{" "}
+                      Once it&apos;s sent, tap below and everything unlocks instantly.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={confirmUnlock}
+                      disabled={unlocking}
+                      className="btn btn-gold btn-sm mt-3 w-full"
+                    >
+                      {unlocking ? (
+                        <>
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#231804]/25 border-t-[#231804]" />
+                          Unlocking…
+                        </>
+                      ) : (
+                        <>
+                          <Check className="h-4 w-4" />
+                          I&apos;ve shared it — unlock everything
+                        </>
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs leading-relaxed text-mist">
+                    Pick WhatsApp or copy the invite first — then you can unlock everything.
+                  </p>
+                )}
+
+                <p className="mt-3 flex items-start gap-1.5 text-[0.7rem] leading-relaxed text-mist-dim">
+                  <Shield className="mt-0.5 h-3 w-3 shrink-0" />
+                  Honor system — we never track who you share it with. The unlock lasts {UNLOCK_TTL_DAYS}{" "}
+                  days on this device.
+                </p>
+              </div>
+            </div>
           ) : null}
         </section>
 
@@ -759,7 +926,7 @@ export function LetterComposer({
         <div className="space-y-4">
           {alert ? (
             <div
-              role="alert"
+              role={alert.type === "error" ? "alert" : "status"}
               className={`rounded-2xl border px-4 py-3 text-sm leading-relaxed ${
                 alert.type === "error"
                   ? "border-rose-300/35 bg-rose-400/10 text-rose-100"
@@ -772,26 +939,15 @@ export function LetterComposer({
             </div>
           ) : null}
 
-          <button
-            type="submit"
-            disabled={busy || premiumUnavailable}
-            className="btn btn-gold btn-lg w-full text-base"
-          >
+          <button type="submit" disabled={busy} className="btn btn-gold btn-lg w-full text-base">
             {buttonContent}
           </button>
 
           <p className="text-center text-xs leading-relaxed text-mist">
-            {requiresPremium
-              ? `Secure checkout via Razorpay · UPI, cards & netbanking · One-time ₹${PREMIUM_PRICE_INR}`
+            {requiresUnlock
+              ? "Share Dear 2027 with one friend — no payment, ever."
               : `No account needed · Opens ${formatRevealHuman(year)} · Private until then`}
           </p>
-
-          {premiumUnavailable ? (
-            <p className="text-center text-xs leading-relaxed text-gold-soft/90">
-              Premium isn&apos;t available right now — switch to the free Midnight envelope to seal
-              your letter.
-            </p>
-          ) : null}
 
           <p className="text-center text-[0.7rem] leading-relaxed text-mist-dim">
             By sealing a letter you agree to our{" "}
@@ -812,9 +968,14 @@ export function LetterComposer({
         <div className="glass relative overflow-hidden rounded-[2rem] p-5 sm:p-6">
           <div className="mb-1 flex items-center justify-between gap-3">
             <span className="eyebrow !text-[0.62rem]">Live preview</span>
-            <span className="rounded-full border border-line px-2.5 py-1 text-[0.7rem] text-mist">
-              {selectedTheme.label}
-              {selectedTheme.premium ? " · Premium" : " · Free"}
+            <span
+              className={`rounded-full border px-2.5 py-1 text-[0.7rem] ${
+                requiresUnlock
+                  ? "border-gold/40 bg-gold/10 text-gold-soft"
+                  : "border-line text-mist"
+              }`}
+            >
+              {selectedTheme.label} · {previewBadge}
             </span>
           </div>
 

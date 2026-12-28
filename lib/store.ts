@@ -21,7 +21,6 @@ export interface LetterMetaRow {
 export interface LetterFullRow extends LetterMetaRow {
   message: string;
   ip_hash: string | null;
-  payment_id: string | null;
 }
 
 export interface RecipientRow {
@@ -42,19 +41,6 @@ export interface WishRow {
   created_at: string;
 }
 
-export interface OrderRow {
-  id: string;
-  razorpay_order_id: string;
-  razorpay_payment_id: string | null;
-  amount: number;
-  status: string;
-  draft: string;
-  letter_id: string | null;
-  ip_hash: string | null;
-  created_at: string;
-  paid_at: string | null;
-}
-
 const LETTER_META_COLS =
   "id, token, year, theme, tier, kind, sender_name, recipient_name, reveal_at, created_at, public_wish, public_author";
 
@@ -64,7 +50,6 @@ export async function createLetterFromDraft(
     tier: LetterTier;
     year: number;
     ipHash: string | null;
-    paymentId: string | null;
     id?: string;
     token?: string;
     createdAt?: Date;
@@ -80,8 +65,8 @@ export async function createLetterFromDraft(
 
   await execute(
     `INSERT INTO letters
-      (id, token, year, theme, tier, kind, sender_name, recipient_name, message, public_wish, public_author, ip_hash, payment_id, reveal_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, token, year, theme, tier, kind, sender_name, recipient_name, message, public_wish, public_author, ip_hash, reveal_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       token,
@@ -95,7 +80,6 @@ export async function createLetterFromDraft(
       publicWish,
       publicAuthor,
       opts.ipHash,
-      opts.paymentId,
       revealAt,
       createdAt,
     ],
@@ -194,14 +178,6 @@ export async function countLettersByIpSince(ipHash: string, sinceIso: string): P
   return Number(rows[0]?.n ?? 0);
 }
 
-export async function countOrdersByIpSince(ipHash: string, sinceIso: string): Promise<number> {
-  const rows = await query<{ n: number | bigint }>(
-    `SELECT COUNT(*) AS n FROM orders WHERE ip_hash = ? AND created_at > ?`,
-    [ipHash, sinceIso],
-  );
-  return Number(rows[0]?.n ?? 0);
-}
-
 export async function countWishesForYear(year: number): Promise<number> {
   const rows = await query<{ n: number | bigint }>(`SELECT COUNT(*) AS n FROM wishes WHERE year = ?`, [
     year,
@@ -246,53 +222,18 @@ export async function insertWish(input: {
   return { id, year: input.year, text: input.text, author: input.author, created_at: createdAt };
 }
 
-export async function createOrder(input: {
-  id: string;
-  razorpayOrderId: string;
-  amount: number;
-  draft: NormalizedDraft;
-  ipHash: string | null;
-}): Promise<OrderRow> {
-  const createdAt = new Date().toISOString();
+export async function recordVisitor(visitorHash: string): Promise<number> {
+  const now = new Date().toISOString();
   await execute(
-    `INSERT INTO orders (id, razorpay_order_id, amount, status, draft, ip_hash, created_at)
-     VALUES (?, ?, ?, 'created', ?, ?, ?)`,
-    [input.id, input.razorpayOrderId, input.amount, JSON.stringify(input.draft), input.ipHash, createdAt],
+    `INSERT INTO visitors (visitor_hash, first_seen, last_seen) VALUES (?, ?, ?)
+     ON CONFLICT(visitor_hash) DO UPDATE SET last_seen = excluded.last_seen`,
+    [visitorHash, now, now],
   );
-  return {
-    id: input.id,
-    razorpay_order_id: input.razorpayOrderId,
-    razorpay_payment_id: null,
-    amount: input.amount,
-    status: "created",
-    draft: JSON.stringify(input.draft),
-    letter_id: null,
-    ip_hash: input.ipHash,
-    created_at: createdAt,
-    paid_at: null,
-  };
+  const rows = await query<{ n: number | bigint }>(`SELECT COUNT(*) AS n FROM visitors`);
+  return Number(rows[0]?.n ?? 0);
 }
 
-export async function getOrderById(id: string): Promise<OrderRow | null> {
-  const rows = await query<OrderRow>(`SELECT * FROM orders WHERE id = ? LIMIT 1`, [id]);
-  return rows[0] ?? null;
-}
-
-export async function getOrderByRazorpayOrderId(razorpayOrderId: string): Promise<OrderRow | null> {
-  const rows = await query<OrderRow>(
-    `SELECT * FROM orders WHERE razorpay_order_id = ? LIMIT 1`,
-    [razorpayOrderId],
-  );
-  return rows[0] ?? null;
-}
-
-export async function markOrderPaid(orderId: string, paymentId: string): Promise<void> {
-  await execute(
-    `UPDATE orders SET status = 'paid', razorpay_payment_id = ?, paid_at = ? WHERE id = ?`,
-    [paymentId, new Date().toISOString(), orderId],
-  );
-}
-
-export async function setOrderLetter(orderId: string, letterId: string): Promise<void> {
-  await execute(`UPDATE orders SET letter_id = ? WHERE id = ?`, [letterId, orderId]);
+export async function countVisitors(): Promise<number> {
+  const rows = await query<{ n: number | bigint }>(`SELECT COUNT(*) AS n FROM visitors`);
+  return Number(rows[0]?.n ?? 0);
 }

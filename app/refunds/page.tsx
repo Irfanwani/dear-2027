@@ -1,85 +1,57 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
-import { CONTACT_EMAIL, OWNER_NAME, PREMIUM_PRICE_INR } from "@/lib/config";
+import { CONTACT_EMAIL, OWNER_NAME } from "@/lib/config";
 
 export const metadata: Metadata = {
-  title: "Refund & Cancellation Policy",
+  title: "No Payments & Refunds",
   description:
-    "How cancellations, refunds and payment issues work for Dear 2027 Premium letters.",
+    "Dear 2027 is completely free — there are no payments, subscriptions or charges, so there is nothing to cancel or refund.",
   alternates: { canonical: "/refunds" },
 };
 
 export const dynamic = "force-dynamic";
 
-const UPDATED = "26 December 2026";
+const UPDATED = "28 December 2026";
 
 export default function RefundsPage() {
   return (
-    <LegalPage eyebrow="Legal" title="Refund & Cancellation Policy" updated={UPDATED}>
+    <LegalPage eyebrow="Legal" title="No Payments & Refunds" updated={UPDATED}>
       <p>
-        Dear 2027 is a digital service run by {OWNER_NAME}. Premium is a one-time purchase of ₹
-        {PREMIUM_PRICE_INR} (launch price; regular ₹99) that unlocks extra features on your letter
-        immediately after payment. Nothing is shipped to you, so there is no delivery to cancel.
+        Dear 2027 is a free service run by {OWNER_NAME}. There is no checkout, no subscription and
+        no charge of any kind — including for the designer envelopes and higher limits, which unlock
+        when you share the site with a friend. We do not collect card, UPI, bank or billing details.
       </p>
 
-      <h2>1. Cancelling a purchase</h2>
+      <h2>1. Nothing to pay, nothing to cancel</h2>
       <ul>
+        <li>Every feature of Dear 2027 is free. We never ask for money anywhere on the site.</li>
+        <li>There is no automatic renewal, no saved payment method and no account to cancel.</li>
         <li>
-          You can stop before paying at any time by closing the Razorpay checkout window. No money
-          is deducted unless you complete the payment.
-        </li>
-        <li>
-          Once your Premium letter is sealed and created, the digital purchase is complete, so it
-          cannot be cancelled like a subscription. There is no auto-renewal and you will not be
-          charged again.
+          Because no payment is ever taken, there is nothing to refund, reverse or dispute — this
+          page exists only to make that clear.
         </li>
       </ul>
 
-      <h2>2. When we will refund you</h2>
-      <p>We will give you a full refund if:</p>
-      <ul>
-        <li>Money was deducted from your account, but your Premium letter was not created.</li>
-        <li>You were charged twice for the same order, or charged the wrong amount.</li>
-        <li>You were charged without your authorisation.</li>
-        <li>Your Premium letter cannot be created due to a fault on our side and we cannot fix it.</li>
-      </ul>
+      <h2>2. If you think you were charged</h2>
       <p>
-        If something went wrong, write to us first — most problems can be fixed in minutes by
-        resending your link or activating your letter manually.
+        If you spot a charge that mentions Dear 2027, it did not come from us — we have no payment
+        system. Please email{" "}
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> with the date, amount and a
+        screenshot (without sharing your full card number), and we will help you track down where it
+        came from. You may also want to contact your bank or UPI provider directly.
       </p>
 
-      <h2>3. When we may not be able to refund</h2>
-      <ul>
-        <li>You changed your mind after the Premium letter was created and the features were used, unless you tell us within 24 hours and we can reasonably verify the letter was not used.</li>
-        <li>You didn&rsquo;t like the envelope design after choosing it — you can preview all envelopes before paying.</li>
-        <li>The letter is still locked before midnight and you expected it to open early. The reveal time is stated clearly on the site.</li>
-        <li>You lost your private link. Email us from the address you used (or the payer&rsquo;s email) and we will try to recover access for you.</li>
-      </ul>
-
-      <h2>4. How to request a refund</h2>
-      <p>Email us at {CONTACT_EMAIL} within 7 days of the payment, and include:</p>
-      <ul>
-        <li>The email address you used (or the recipient&rsquo;s email).</li>
-        <li>The Razorpay payment ID or order ID, if you have it (it appears in your payment confirmation).</li>
-        <li>A short description of what went wrong.</li>
-      </ul>
+      <h2>3. If something on the site didn&rsquo;t work</h2>
       <p>
-        We will acknowledge your request within 48 hours and verify the payment with Razorpay.
-        Approved refunds are processed through Razorpay back to your original payment method. Once
-        initiated, refunds usually reach you in 5–7 business days, and may take longer depending on
-        your bank or UPI provider.
+        If a letter failed to seal, an email didn&rsquo;t arrive, or a share didn&rsquo;t unlock the
+        envelopes, write to us with the email or name you used (or roughly when it happened) and
+        we&rsquo;ll fix it for free. Most issues can be sorted in minutes — for example by resending
+        your private link or unlocking your device again.
       </p>
 
-      <h2>5. Chargebacks</h2>
+      <h2>4. Contact</h2>
       <p>
-        If you don&rsquo;t recognise a charge from Dear 2027, please contact us before raising a
-        dispute with your bank or UPI app — we can usually clear it up quickly with the payment
-        details.
-      </p>
-
-      <h2>6. Contact</h2>
-      <p>
-        For any payment or refund question, email {OWNER_NAME} at{" "}
+        Questions about payments (or the lack of them)? Email {OWNER_NAME} at{" "}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
     </LegalPage>

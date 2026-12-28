@@ -3,7 +3,6 @@ import { LetterComposer } from "@/components/LetterComposer";
 import { StarField } from "@/components/StarField";
 import { Clock, Lock, Sparkle, WhatsApp } from "@/components/icons";
 import { isEmailConfigured } from "@/lib/email";
-import { isDemoPaymentsEnabled, isRazorpayConfigured } from "@/lib/razorpay";
 import { getSiteUrl } from "@/lib/site";
 import { isThemeId, type ThemeId } from "@/lib/themes";
 import { formatRevealHuman, getRevealAt, getTargetYear } from "@/lib/time";
@@ -13,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const year = getTargetYear();
   const title = `Write a letter to ${year}`;
-  const description = `Write a letter to your future self or someone special. It stays sealed until 12:00 AM IST on January 1, ${year}. Free to write — premium envelopes from ₹49.`;
+  const description = `Write a letter to your future self or someone special. It stays sealed until 12:00 AM IST on January 1, ${year}. Free to write — share it with a friend to unlock all 5 designer envelopes, 2,500 characters and up to 5 recipients.`;
   return {
     title,
     description,
@@ -94,10 +93,6 @@ export default async function WritePage({
             year={year}
             revealAt={revealAt.toISOString()}
             siteUrl={getSiteUrl()}
-            payments={{
-              configured: isRazorpayConfigured(),
-              demo: isDemoPaymentsEnabled(),
-            }}
             emailConfigured={isEmailConfigured()}
           />
         </div>

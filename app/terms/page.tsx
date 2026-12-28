@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
-import { CONTACT_EMAIL, OWNER_NAME } from "@/lib/config";
+import { CONTACT_EMAIL, LIMITS, OWNER_NAME, UNLOCK_TTL_DAYS } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "The rules for using Dear 2027 — free and Premium letters, the Wall of Hopes, payments, content ownership and more.",
+    "The rules for using Dear 2027 — free letters, share-to-unlock extras, the Wall of Hopes, content ownership and more.",
   alternates: { canonical: "/terms" },
 };
 
-const UPDATED = "26 December 2026";
+const UPDATED = "28 December 2026";
 
 export default function TermsPage() {
   return (
@@ -25,15 +25,14 @@ export default function TermsPage() {
       <p>
         Dear 2027 lets you write a letter to your future self or someone else, seal it, and lock it
         until midnight IST at the start of the target year. You can share a private link, optionally
-        email recipients, add a short public wish to the Wall of Hopes, and buy a Premium letter
-        with extra envelope designs and higher limits.
+        email recipients, add a short public wish to the Wall of Hopes, and — if you share the site
+        with a friend — use the four designer envelopes and higher limits. The Service is free.
       </p>
 
       <h2>2. Accounts and eligibility</h2>
       <p>
         You can use Dear 2027 without an account. You must be at least 13 years old to use the
-        Service, and at least 18 (or have permission from a parent or guardian) to make a payment.
-        You are responsible for what you write, seal, publish and share.
+        Service. You are responsible for what you write, seal, publish and share.
       </p>
 
       <h2>3. Your letter is private; the wall is public</h2>
@@ -48,27 +47,29 @@ export default function TermsPage() {
         strangers to read.
       </p>
 
-      <h2>4. Free and Premium</h2>
+      <h2>4. Free and share-to-unlock</h2>
       <p>
-        The free version includes the Midnight envelope, up to 600 characters, one optional email
-        address, and an optional wish on the Wall of Hopes. Premium is a one-time purchase currently
-        offered at a launch price of ₹49 (regular price ₹99), which unlocks four Premium envelopes
-        (Golden, Rosé, Emerald, Aurora), up to 2,500 characters, and up to five email recipients.
-        Prices are in Indian Rupees and include applicable taxes unless stated otherwise. We may
-        change prices for future purchases, but the price you pay at checkout is the price that
-        applies to that purchase.
+        Dear 2027 is free to use. Without sharing, you get the Midnight envelope, up to{" "}
+        {LIMITS.freeMessageChars} characters, one optional email address, and an optional wish on
+        the Wall of Hopes. Sharing the website with a friend unlocks the four designer envelopes
+        (Golden, Rosé, Emerald and Aurora), up to {LIMITS.unlockedMessageChars.toLocaleString("en-IN")}{" "}
+        characters, and up to {LIMITS.unlockedRecipients} email recipients for {UNLOCK_TTL_DAYS} days
+        on your device.
       </p>
       <p>
-        Premium features are activated on your letter after your payment is verified. Payments are
-        processed by Razorpay; we do not receive or store your card, UPI or bank credentials.
+        Unlocking is honor-based. We do not verify who you shared the site with, and we do not
+        track your messages or contacts. The unlock is a signed pass stored in your browser; it may
+        expire, and you can get a fresh one at any time by sharing the site again. Unlocking adds no
+        payment obligation of any kind.
       </p>
 
-      <h2>5. Payments and refunds</h2>
+      <h2>5. No payments</h2>
       <p>
-        Payments are handled securely by Razorpay and are subject to Razorpay&rsquo;s terms. If a
-        payment is deducted but your Premium letter is not created, or you are charged twice,
-        contact us and we will fix it or refund you. Our{" "}
-        <a href="/refunds">Refund &amp; Cancellation Policy</a> explains how refund requests work.
+        Dear 2027 does not accept payments. We do not ask for card, UPI, bank or billing details,
+        and there is nothing to buy, cancel, renew or refund. If any website, message or person asks
+        you to pay for Dear 2027, it is not from us — please{" "}
+        <a href="/contact">let us know</a>. See our{" "}
+        <a href="/refunds">No Payments &amp; Refunds</a> page for details.
       </p>
 
       <h2>6. Content you write</h2>
@@ -86,7 +87,7 @@ export default function TermsPage() {
         <li>Write or share content that is unlawful, threatening, harassing, hateful, sexually exploitative of minors, or infringes someone else&rsquo;s rights.</li>
         <li>Impersonate another person in a misleading way, or send letters designed to frighten, stalk or abuse anyone.</li>
         <li>Post public wishes containing spam, links, promotions, personal contact details of others, or abusive language.</li>
-        <li>Upload malware, attempt to hack or overload the Service, scrape it, or bypass its locks, limits or rate limits.</li>
+        <li>Upload malware, attempt to hack or overload the Service, scrape it, or bypass its locks, limits, share-to-unlock step or rate limits.</li>
         <li>Break any applicable law or encourage others to do so.</li>
       </ul>
       <p>
@@ -108,19 +109,18 @@ export default function TermsPage() {
 
       <h2>9. Third-party services</h2>
       <p>
-        The Service relies on third parties such as Razorpay (payments), Resend (email delivery),
-        Vercel (hosting), and Turso (database). Their services are governed by their own terms, and
-        we are not responsible for their acts or omissions.
+        The Service relies on third parties such as Resend (email delivery), Vercel (hosting) and
+        Turso (database). Their services are governed by their own terms, and we are not
+        responsible for their acts or omissions.
       </p>
 
       <h2>10. Disclaimers and limitation of liability</h2>
       <p>
-        The Service is a small, independently run project. To the maximum extent permitted by law,
-        we disclaim all implied warranties, and our total liability for any claim arising out of the
-        Service will not exceed the amount you paid us for the Service (or ₹100 if you used the
-        free version). We are not liable for indirect or consequential losses, such as lost
-        profits or lost opportunities. Nothing in these Terms limits rights you have that cannot be
-        limited under applicable consumer law in India.
+        The Service is a small, independently run project and is free of charge — no payment is
+        ever taken. To the maximum extent permitted by law, we disclaim all implied warranties, and
+        we are not liable for indirect or consequential losses, such as lost profits or lost
+        opportunities. Nothing in these Terms limits rights you have that cannot be limited under
+        applicable consumer law in India.
       </p>
 
       <h2>11. Termination</h2>

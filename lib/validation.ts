@@ -3,7 +3,7 @@ import { LIMITS } from "./config";
 import { THEME_IDS, getTheme, type ThemeId } from "./themes";
 
 export type LetterKind = "self" | "other";
-export type LetterTier = "free" | "premium";
+export type LetterTier = "free" | "unlocked";
 
 const LINK_PATTERN =
   /(https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|in|net|org|io|co|me|app|dev|xyz|link|site|shop|store|club|live|online|info|biz)\b)/i;
@@ -54,7 +54,7 @@ const draftSchema = z.object({
         .email("That email address doesn't look right.")
         .max(254, "That email address is too long."),
     )
-    .max(LIMITS.premiumRecipients, `You can add up to ${LIMITS.premiumRecipients} email addresses.`)
+    .max(LIMITS.unlockedRecipients, `You can add up to ${LIMITS.unlockedRecipients} email addresses.`)
     .optional()
     .default([]),
   message: z
@@ -62,8 +62,8 @@ const draftSchema = z.object({
     .trim()
     .min(2, "Write at least a couple of words.")
     .max(
-      LIMITS.premiumMessageChars,
-      `Keep your letter under ${LIMITS.premiumMessageChars.toLocaleString("en-IN")} characters.`,
+      LIMITS.unlockedMessageChars,
+      `Keep your letter under ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters.`,
     ),
   theme: z.enum(THEME_IDS, { error: "Pick one of the envelopes." }),
   publicWish: z
@@ -151,9 +151,9 @@ export function validateDraft(input: unknown): DraftResult {
   };
 }
 
-/** True when the draft uses anything beyond the free tier. */
-export function draftRequiresPremium(draft: NormalizedDraft): boolean {
-  if (getTheme(draft.theme).premium) return true;
+/** True when the draft uses anything that needs share-to-unlock. */
+export function draftRequiresUnlock(draft: NormalizedDraft): boolean {
+  if (getTheme(draft.theme).unlock) return true;
   if (draft.message.length > LIMITS.freeMessageChars) return true;
   if (draft.kind === "other" && draft.emails.length > LIMITS.freeRecipients) return true;
   return false;

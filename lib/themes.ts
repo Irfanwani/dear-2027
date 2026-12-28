@@ -5,7 +5,8 @@ export type ThemeId = "midnight" | "gold" | "rose" | "emerald" | "aurora";
 export interface LetterTheme {
   id: ThemeId;
   label: string;
-  premium: boolean;
+  /** True when the envelope is unlocked by sharing Dear 2027 with a friend. */
+  unlock: boolean;
   blurb: string;
   /** Page / ambient background */
   bg: string;
@@ -41,7 +42,7 @@ export const THEMES: LetterTheme[] = [
   {
     id: "midnight",
     label: "Midnight",
-    premium: false,
+    unlock: false,
     blurb: "Classic navy & starlight",
     bg: "#05060f",
     bg2: "#0b1030",
@@ -70,7 +71,7 @@ export const THEMES: LetterTheme[] = [
   {
     id: "gold",
     label: "Golden",
-    premium: true,
+    unlock: true,
     blurb: "Black tie & warm gold foil",
     bg: "#0d0903",
     bg2: "#241505",
@@ -99,7 +100,7 @@ export const THEMES: LetterTheme[] = [
   {
     id: "rose",
     label: "Rosé",
-    premium: true,
+    unlock: true,
     blurb: "Soft blush & midnight wine",
     bg: "#12060d",
     bg2: "#35101f",
@@ -128,7 +129,7 @@ export const THEMES: LetterTheme[] = [
   {
     id: "emerald",
     label: "Emerald",
-    premium: true,
+    unlock: true,
     blurb: "Deep forest & quiet luxury",
     bg: "#03100c",
     bg2: "#082a22",
@@ -157,7 +158,7 @@ export const THEMES: LetterTheme[] = [
   {
     id: "aurora",
     label: "Aurora",
-    premium: true,
+    unlock: true,
     blurb: "Violet skies & northern lights",
     bg: "#080518",
     bg2: "#1b0f4a",
@@ -203,8 +204,8 @@ export function getTheme(id: string | null | undefined): LetterTheme {
   return id && isThemeId(id) ? THEME_MAP[id] : THEME_MAP.midnight;
 }
 
-export function isPremiumTheme(id: string | null | undefined): boolean {
-  return getTheme(id).premium;
+export function isUnlockTheme(id: string | null | undefined): boolean {
+  return getTheme(id).unlock;
 }
 
 /** CSS custom properties consumed by `.env-scene`, `.letter-paper`, etc. */

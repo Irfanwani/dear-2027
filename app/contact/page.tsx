@@ -7,7 +7,7 @@ import { CONTACT_EMAIL, OWNER_NAME } from "@/lib/config";
 export const metadata: Metadata = {
   title: "Contact",
   description:
-    "Get in touch with Irfan Wani about Dear 2027 — support, payment questions, privacy requests and feedback.",
+    "Get in touch with Irfan Wani about Dear 2027 — support, bug reports, privacy requests and feedback.",
   alternates: { canonical: "/contact" },
 };
 
@@ -25,8 +25,8 @@ export default function ContactPage() {
             Talk to a <span className="text-gold-gradient italic">real human.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-mist">
-            Dear 2027 is built and looked after by one person — {OWNER_NAME}. Questions, bugs, payment
-            hiccups, privacy requests or a kind word: everything lands in the same inbox.
+            Dear 2027 is built and looked after by one person — {OWNER_NAME}. Questions, bugs,
+            privacy requests or a kind word: everything lands in the same inbox.
           </p>
         </header>
 
@@ -50,8 +50,8 @@ export default function ContactPage() {
                 {CONTACT_EMAIL}
               </a>
               <p className="mt-3 text-sm leading-relaxed text-mist">
-                We usually reply within 24–48 hours (IST). For payment issues, include your Razorpay
-                payment ID or the email you used and we&rsquo;ll sort it faster.
+                We usually reply within 24–48 hours (IST). Include the email or name you used when
+                writing and we&rsquo;ll find your letter faster.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <a href={`mailto:${CONTACT_EMAIL}?subject=Dear%202027%20—%20Hello`} className="btn btn-gold">
@@ -104,10 +104,10 @@ export default function ContactPage() {
 
         <div className="reveal-up delay-2 mt-5 grid gap-3 sm:grid-cols-3">
           <Link href="/refunds" className="glass card-hover rounded-2xl p-5">
-            <p className="font-display text-xl text-cream">Payment issue?</p>
+            <p className="font-display text-xl text-cream">No payments, ever</p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
-              Check our Refund &amp; Cancellation Policy for how we fix double charges or missing
-              letters.
+              Dear 2027 is completely free — here&rsquo;s why there&rsquo;s nothing to pay, cancel or
+              refund.
             </p>
           </Link>
           <Link href="/privacy" className="glass card-hover rounded-2xl p-5">
@@ -119,7 +119,7 @@ export default function ContactPage() {
           <Link href="/terms" className="glass card-hover rounded-2xl p-5">
             <p className="font-display text-xl text-cream">The fine print</p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
-              Terms of Service for using Dear 2027, free or Premium.
+              Terms of Service for using Dear 2027 — free letters and share-to-unlock extras.
             </p>
           </Link>
         </div>

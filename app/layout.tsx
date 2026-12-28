@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const siteUrl = getSiteUrl();
   const title = "Dear 2027 — Write a letter to 2027, sealed until midnight";
   const description =
-    "Write a letter to your future self or someone you love. It stays sealed in a golden envelope and opens at 12:00 AM IST on January 1, 2027. Free to write, premium envelopes from ₹49.";
+    "Write a letter to your future self or someone you love. It stays sealed in a golden envelope and opens at 12:00 AM IST on January 1, 2027. Completely free — share it with a friend to unlock all 5 designer envelopes.";
 
   return {
     metadataBase: new URL(siteUrl),

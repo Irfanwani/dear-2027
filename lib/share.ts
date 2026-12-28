@@ -34,6 +34,11 @@ export function wallInviteText(year: number, siteUrl: string): string {
   return `I just added my wish for ${year} to the Wall of Hopes ✨ What are you hoping for? Add yours: ${trimBase(siteUrl)}/wall`;
 }
 
+/** Share-to-unlock invite: asks a friend to write their own letter. Never includes a private link. */
+export function unlockShareText(siteUrl: string): string {
+  return `I'm writing a letter to 2027 that stays sealed until midnight on Jan 1 ✨ Write yours too — it's free and takes two minutes: ${trimBase(siteUrl)}`;
+}
+
 export function whatsappUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

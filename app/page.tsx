@@ -16,7 +16,7 @@ import {
   Sparkle,
   User,
 } from "@/components/icons";
-import { CONTACT_EMAIL, LIMITS, PREMIUM_MRP_INR, PREMIUM_PRICE_INR } from "@/lib/config";
+import { CONTACT_EMAIL, LIMITS, UNLOCK_TTL_DAYS } from "@/lib/config";
 import { getSiteUrl } from "@/lib/site";
 import {
   countLettersForYear,
@@ -64,7 +64,7 @@ export default async function HomePage() {
     {
       icon: <Envelope className="h-5 w-5" />,
       title: "Seal it",
-      body: `Pick an envelope and we lock your words behind a live countdown until 12:00 AM IST on January 1, ${year}.`,
+      body: `Pick an envelope — Midnight is free, or invite a friend to unlock all five — and we lock your words behind a live countdown until 12:00 AM IST on January 1, ${year}.`,
     },
     {
       icon: <Sparkle className="h-5 w-5" />,
@@ -87,16 +87,16 @@ export default async function HomePage() {
       a: "Add their email while writing and we'll send them a private sealed link straight away, or copy the link and send it on WhatsApp yourself. Either way, it stays locked until midnight.",
     },
     {
-      q: "What's the difference between Free and Premium?",
-      a: `Free gives you the Midnight envelope, up to ${LIMITS.freeMessageChars} characters, one email recipient and an optional wish on the Wall of Hopes. Premium is a one-time ₹${PREMIUM_PRICE_INR} (launch price, regular ₹${PREMIUM_MRP_INR}) and adds four designer envelopes, up to ${LIMITS.premiumMessageChars.toLocaleString("en-IN")} characters and up to ${LIMITS.premiumRecipients} email recipients.`,
+      q: "Is Dear 2027 really free?",
+      a: `Yes — completely. There's no payment, no checkout and no account. The Midnight envelope seals letters up to ${LIMITS.freeMessageChars} characters to one recipient for free. Share Dear 2027 with a friend and you also unlock all 5 designer envelopes, up to ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to ${LIMITS.unlockedRecipients} recipient emails — still free.`,
+    },
+    {
+      q: "How do I unlock the other envelopes?",
+      a: `Pick a designer envelope while writing — or go past ${LIMITS.freeMessageChars} characters or add a second recipient — and a share panel appears. Send your invite to a friend on WhatsApp or copy it, tap "I've shared it", and everything unlocks on this device for ${UNLOCK_TTL_DAYS} days. Sharing is honor-based: we never track who you send it to.`,
     },
     {
       q: "What if I miss midnight?",
       a: "Nothing is lost. Your private link opens the letter the moment it's unlocked and keeps working afterwards — read it at 12:01 AM, on New Year's morning, or whenever you're ready.",
-    },
-    {
-      q: "How do payments work?",
-      a: "Premium is a one-time payment in Indian Rupees, processed securely by Razorpay via UPI, cards or netbanking. We never see or store your payment details.",
     },
     {
       q: "What happens to my data?",
@@ -113,23 +113,6 @@ export default async function HomePage() {
             {CONTACT_EMAIL}
           </a>{" "}
           to have your letter deleted.
-        </>
-      ),
-    },
-    {
-      q: "Can I get a refund?",
-      a: (
-        <>
-          Please write to{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} className="link-gold">
-            {CONTACT_EMAIL}
-          </a>
-          . If a payment failed twice, or your Premium letter didn&apos;t get created, we&apos;ll fix
-          it within 48 hours. See our{" "}
-          <Link href="/refunds" className="link-gold">
-            Refund Policy
-          </Link>{" "}
-          for details.
         </>
       ),
     },
@@ -179,7 +162,7 @@ export default async function HomePage() {
                   No account needed
                 </span>
                 <span className="hidden text-mist-dim sm:inline">·</span>
-                <span>Free to write · Premium ₹{PREMIUM_PRICE_INR}</span>
+                <span>Free to write · Share with a friend to unlock every envelope</span>
               </div>
 
               {letterCount > 0 || wishCount > 0 ? (
@@ -330,8 +313,9 @@ export default async function HomePage() {
               </h2>
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-mist">
-              Midnight is free forever. Premium unlocks Golden, Rosé, Emerald &amp; Aurora — plus
-              2,500 characters and up to five recipients.
+              Midnight is free forever. Share Dear 2027 with a friend to unlock Golden, Rosé, Emerald
+              &amp; Aurora — plus {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up
+              to {LIMITS.unlockedRecipients} recipients, still free.
             </p>
           </div>
           <div className="relative mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
@@ -348,7 +332,7 @@ export default async function HomePage() {
                 </div>
                 <p className="mt-3 font-display text-xl text-cream">{item.label}</p>
                 <p className="mt-0.5 text-xs text-mist">
-                  {item.premium ? `Premium · ₹${PREMIUM_PRICE_INR}` : "Free forever"}
+                  {item.unlock ? "Free · share to unlock" : "Free forever"}
                 </p>
               </Link>
             ))}
@@ -356,24 +340,27 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ------------------------------ Pricing ------------------------------ */}
+      {/* ------------------------------ Free vs Unlocked ------------------------------ */}
       <section id="pricing" className="relative mx-auto max-w-6xl scroll-mt-24 px-5 py-16 sm:py-24">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="eyebrow">Simple pricing</p>
+          <p className="eyebrow">Free, in every way</p>
           <h2 className="mt-4 font-display text-4xl leading-[1.05] text-cream sm:text-5xl">
-            Free to pour your heart out.{" "}
-            <span className="text-gold-gradient italic">₹{PREMIUM_PRICE_INR} to make it unforgettable.</span>
+            No payments.{" "}
+            <span className="text-gold-gradient italic">Just share the love.</span>
           </h2>
-          <p className="mt-4 text-mist">One-time payment. No account, no subscription, no fine print.</p>
+          <p className="mt-4 text-mist">
+            Dear 2027 is completely free. Send it to one friend who&apos;d love to write a letter too,
+            and every envelope unlocks.
+          </p>
         </div>
 
         <div className="mx-auto mt-12 grid max-w-4xl items-start gap-5 md:grid-cols-2">
           {/* Free */}
           <div className="glass rounded-[2rem] p-7 sm:p-8">
-            <p className="eyebrow !text-mist">Free</p>
+            <p className="eyebrow !text-mist">Free forever</p>
             <div className="mt-4 flex items-end gap-2">
               <span className="font-display text-6xl leading-none text-cream">₹0</span>
-              <span className="pb-1 text-sm text-mist">forever</span>
+              <span className="pb-1 text-sm text-mist">no account needed</span>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-mist">
               For a note to yourself — or one special person.
@@ -398,37 +385,32 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* Premium */}
+          {/* Unlocked */}
           <div className="relative overflow-hidden rounded-[2rem] border border-gold/45 bg-[linear-gradient(160deg,rgba(48,34,12,0.55),rgba(12,12,28,0.92))] p-7 shadow-[0_30px_80px_-34px_rgba(242,200,121,0.35)] sm:p-8">
             <div
               className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(242,200,121,0.25),transparent_65%)]"
               aria-hidden="true"
             />
             <div className="relative flex items-center justify-between gap-3">
-              <p className="eyebrow">Premium</p>
+              <p className="eyebrow">Share to unlock</p>
               <span className="rounded-full border border-gold/40 bg-gold/15 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-gold-soft">
-                Best for gifting
+                1 share unlocks all
               </span>
             </div>
             <div className="relative mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
-              <span className="font-display text-6xl leading-none text-gold-gradient">
-                ₹{PREMIUM_PRICE_INR}
-              </span>
-              <span className="pb-1 text-sm text-mist line-through decoration-rose-300/60">
-                ₹{PREMIUM_MRP_INR}
-              </span>
-              <span className="pb-1 text-sm text-mist">one-time · launch price</span>
+              <span className="font-display text-6xl leading-none text-gold-gradient">₹0</span>
+              <span className="pb-1 text-sm text-mist">share with 1 friend</span>
             </div>
             <p className="relative mt-3 text-sm leading-relaxed text-mist">
-              Make it unforgettable with a designer envelope.
+              Everything in Free, plus the whole stationery cupboard:
             </p>
             <ul className="relative mt-6 space-y-3 text-sm text-cream-dim">
               {[
-                "Everything in Free, plus:",
                 "4 designer envelopes — Golden, Rosé, Emerald & Aurora",
-                `Letter up to ${LIMITS.premiumMessageChars.toLocaleString("en-IN")} characters`,
-                `Send to up to ${LIMITS.premiumRecipients} people at once`,
-                "Golden wax seal & richer midnight reveal",
+                `Letter up to ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters`,
+                `Send to up to ${LIMITS.unlockedRecipients} people at once`,
+                `Unlocked for ${UNLOCK_TTL_DAYS} days on your device`,
+                "Honor system — we never track who you share it with",
               ].map((feature) => (
                 <li key={feature} className="flex items-start gap-2.5">
                   <Sparkle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold" />
@@ -437,12 +419,12 @@ export default async function HomePage() {
               ))}
             </ul>
             <Link href="/write?theme=gold" className="btn btn-gold relative mt-8 w-full">
-              Write a Premium letter
+              Unlock all envelopes — free
               <ArrowRight className="h-4 w-4" />
             </Link>
             <p className="relative mt-3 flex items-center justify-center gap-2 text-center text-xs text-mist">
               <Shield className="h-3.5 w-3.5 text-gold" />
-              UPI, cards &amp; netbanking · Razorpay secure checkout
+              No payments, ever · No card details asked
             </p>
           </div>
         </div>
@@ -552,7 +534,7 @@ export default async function HomePage() {
               </Link>
             </div>
             <p className="mt-5 text-xs text-mist-dim">
-              Free forever · Premium ₹{PREMIUM_PRICE_INR} · {siteHost}
+              Free forever · No payments, ever · {siteHost}
             </p>
           </div>
         </div>

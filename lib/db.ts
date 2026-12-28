@@ -45,7 +45,6 @@ const SCHEMA = [
     public_wish TEXT,
     public_author TEXT,
     ip_hash TEXT,
-    payment_id TEXT,
     reveal_at TEXT NOT NULL,
     created_at TEXT NOT NULL
   )`,
@@ -61,19 +60,11 @@ const SCHEMA = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_recipients_letter ON recipients(letter_id)`,
-  `CREATE TABLE IF NOT EXISTS orders (
-    id TEXT PRIMARY KEY,
-    razorpay_order_id TEXT NOT NULL UNIQUE,
-    razorpay_payment_id TEXT,
-    amount INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'created',
-    draft TEXT NOT NULL,
-    letter_id TEXT,
-    ip_hash TEXT,
-    created_at TEXT NOT NULL,
-    paid_at TEXT
+  `CREATE TABLE IF NOT EXISTS visitors (
+    visitor_hash TEXT PRIMARY KEY,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_orders_ip ON orders(ip_hash, created_at)`,
   `CREATE TABLE IF NOT EXISTS wishes (
     id TEXT PRIMARY KEY,
     year INTEGER NOT NULL,

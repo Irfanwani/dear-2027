@@ -50,7 +50,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/#pricing" className="transition-colors hover:text-cream">
-                  Free vs Premium
+                  Free vs Unlocked
                 </Link>
               </li>
             </ul>
@@ -76,7 +76,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/refunds" className="transition-colors hover:text-cream">
-                  Refund &amp; Cancellation
+                  No Payments &amp; Refunds
                 </Link>
               </li>
             </ul>

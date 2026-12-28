@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL, OWNER_NAME } from "./config";
+import { BRAND, CONTACT_EMAIL, OWNER_NAME } from "./config";
 import { insertRecipient, type LetterMetaRow } from "./store";
 import { formatRevealHuman } from "./time";
 
@@ -101,7 +101,7 @@ function emailLayout(opts: {
             <tr>
               <td style="padding:0 8px 20px 8px;text-align:center;">
                 <div style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.02em;color:#171a36;">
-                  Dear <span style="color:#b8892f;font-style:italic;">${new Date().getFullYear() + 1}</span>
+                  Dear <span style="color:#b8892f;font-style:italic;">2027</span>
                 </div>
               </td>
             </tr>
@@ -138,7 +138,7 @@ function emailLayout(opts: {
                 <br />
                 Questions? Write to <a href="mailto:${CONTACT_EMAIL}" style="color:#8c8170;">${CONTACT_EMAIL}</a>
                 <br />
-                Dear ${new Date().getFullYear() + 1} · by ${OWNER_NAME}
+                ${BRAND} · by ${OWNER_NAME}
               </td>
             </tr>
           </table>
@@ -264,12 +264,9 @@ export async function deliverLetterEmails(args: {
   letter: LetterMetaRow;
   emails: string[];
   siteUrl: string;
-  /** Payer email from Razorpay, used only when the writer added no emails of their own. */
-  fallbackEmail?: string | null;
 }): Promise<void> {
   if (!isEmailConfigured()) return;
   const { letter, emails, siteUrl } = args;
-  const fallbackEmail = args.fallbackEmail?.trim() || "";
   const url = `${siteUrl.replace(/\/+$/, "")}/l/${letter.token}`;
   const revealAtMs = new Date(letter.reveal_at).getTime();
   const now = Date.now();
@@ -278,7 +275,7 @@ export async function deliverLetterEmails(args: {
   const jobs: Promise<void>[] = [];
 
   if (letter.kind === "self") {
-    const email = emails[0] || fallbackEmail;
+    const email = emails[0];
     if (!email) return;
     jobs.push(
       (async () => {
@@ -338,28 +335,6 @@ export async function deliverLetterEmails(args: {
       );
     }
 
-    // No recipient emails were added: send the payer their own copy of the
-    // private link so a closed tab never loses a paid letter.
-    if (emails.length === 0 && fallbackEmail) {
-      jobs.push(
-        (async () => {
-          const confirm = senderConfirmationEmail(letter, url, false);
-          const confirmation = await sendViaResend({
-            to: fallbackEmail,
-            subject: confirm.subject,
-            html: confirm.html,
-            text: confirm.text,
-          });
-          await insertRecipient({
-            letterId: letter.id,
-            kind: "confirmation",
-            email: fallbackEmail,
-            status: confirmation.status,
-            error: confirmation.error,
-          });
-        })(),
-      );
-    }
   }
 
   await Promise.allSettled(jobs);
