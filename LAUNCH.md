@@ -187,7 +187,7 @@ npm run db:prod -- visitors       # visitor hashes + first/last seen
 ```bash
 B=https://dear2027.irfanwani.dev
 curl -s $B/api/visitors                         # {"count":N}
-curl -s -o /dev/null -w '%{http_code}\n' -X POST $B/api/pay/order -d '{}' -H 'Content-Type: application/json'   # 404
+curl -s -D - -o /dev/null -X POST $B/api/pay/order -d '{}' -H 'Content-Type: application/json' | grep -i x-matched-path   # x-matched-path: /_not-found (payment routes are gone)
 curl -s -X POST $B/api/letters -H 'Content-Type: application/json' \
   -d '{"senderName":"T","kind":"self","emails":[],"message":"hi","theme":"gold"}'   # 403 UNLOCK_REQUIRED
 curl -s -X POST $B/api/unlock -H 'Content-Type: application/json' -d '{"via":"whatsapp"}'   # {"token":"u1.…","expiresAt":"…"}
