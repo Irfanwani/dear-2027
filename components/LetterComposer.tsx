@@ -312,7 +312,9 @@ export function LetterComposer({
       }
       setAlert({
         type: "success",
-        text: `Unlocked! All 5 envelopes, ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to ${LIMITS.unlockedRecipients} recipients are yours — free.`,
+        text: emailConfigured
+          ? `Unlocked! All 5 envelopes, ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to ${LIMITS.unlockedRecipients} recipients are yours — free.`
+          : `Unlocked! All 5 envelopes and up to ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters are yours — free.`,
       });
       void fireUnlockConfetti();
     } catch {
@@ -744,14 +746,15 @@ export function LetterComposer({
             {unlocked ? (
               <>
                 <strong className="font-semibold text-emerald-200">Unlocked on this device.</strong> All 5
-                envelopes, {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to{" "}
-                {LIMITS.unlockedRecipients} recipients — free, for {UNLOCK_TTL_DAYS} days.
+                envelopes, {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters
+                {emailConfigured ? ` and up to ${LIMITS.unlockedRecipients} recipients` : ""} — free, for{" "}
+                {UNLOCK_TTL_DAYS} days.
               </>
             ) : (
               <>
                 Midnight is free forever. Share Dear 2027 with a friend to unlock Golden, Rosé, Emerald
-                &amp; Aurora envelopes, {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and
-                up to {LIMITS.unlockedRecipients} recipients —{" "}
+                &amp; Aurora envelopes, {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters
+                {emailConfigured ? ` and up to ${LIMITS.unlockedRecipients} recipients` : ""} —{" "}
                 <strong className="font-semibold text-gold-soft">free</strong>.
               </>
             )}
@@ -788,8 +791,9 @@ export function LetterComposer({
                 <p className="mt-1.5 text-sm leading-relaxed text-mist">
                   Dear 2027 has no payments, ever. Share it with one friend who&apos;d love to write a
                   letter too. That unlocks the Golden, Rosé, Emerald &amp; Aurora envelopes,{" "}
-                  {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to{" "}
-                  {LIMITS.unlockedRecipients} email recipients for {UNLOCK_TTL_DAYS} days on this device.
+                  {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters
+                  {emailConfigured ? ` and up to ${LIMITS.unlockedRecipients} email recipients` : ""} for{" "}
+                  {UNLOCK_TTL_DAYS} days on this device.
                 </p>
 
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">

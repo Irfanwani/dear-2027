@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const year = getTargetYear();
   const title = `Write a letter to ${year}`;
-  const description = `Write a letter to your future self or someone special. It stays sealed until 12:00 AM IST on January 1, ${year}. Free to write — share it with a friend to unlock all 5 designer envelopes, 2,500 characters and up to 5 recipients.`;
+  const emailOn = isEmailConfigured();
+  const description = `Write a letter to your future self or someone special. It stays sealed until 12:00 AM IST on January 1, ${year}. Free to write — share it with a friend to unlock all 5 designer envelopes, 2,500 characters${emailOn ? " and up to 5 recipients" : ""}.`;
   return {
     title,
     description,

@@ -26,7 +26,7 @@ Your job every day until Jan 1: **start the loop with real people** and make sur
 
 ### Optional: turn on email (10 min, not required)
 
-Without this, email fields are hidden and links are shared manually — completely fine. With Resend, recipients get the sealed link by email and self-writers get a confirmation + midnight reminder.
+Without this, email fields are hidden, links are shared manually, and the landing/composer copy automatically omits the "up to 5 recipients" promise (the share-to-unlock still unlocks all 5 envelopes + 2,500 characters). With Resend, recipients get the sealed link by email, self-writers get a confirmation + midnight reminder, and the 5-recipient option appears everywhere.
 
 1. Create a [Resend](https://resend.com) account → **Domains → Add Domain** → `irfanwani.dev`.
 2. Add the DNS records Resend shows into **Vercel → Domains → irfanwani.dev → DNS Records** (don't touch existing records for `www` or `dear2027`). Wait for verification.

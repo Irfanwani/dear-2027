@@ -17,6 +17,7 @@ import {
   User,
 } from "@/components/icons";
 import { CONTACT_EMAIL, LIMITS, UNLOCK_TTL_DAYS } from "@/lib/config";
+import { isEmailConfigured } from "@/lib/email";
 import { getSiteUrl } from "@/lib/site";
 import {
   countLettersForYear,
@@ -54,6 +55,9 @@ export default async function HomePage() {
   const revealAt = getRevealAt(year);
   const { letterCount, wishCount, wishes } = await loadLandingData(year);
   const siteHost = getSiteUrl().replace(/^https?:\/\//, "");
+  // Only promise email features when a mail provider is actually configured.
+  const emailOn = isEmailConfigured();
+  const unlockedChars = LIMITS.unlockedMessageChars.toLocaleString("en-IN");
 
   const steps = [
     {
@@ -69,14 +73,16 @@ export default async function HomePage() {
     {
       icon: <Sparkle className="h-5 w-5" />,
       title: "Midnight opens it",
-      body: "The wax seal breaks the second the new year begins. Read it yourself, or let it land in their inbox at midnight.",
+      body: emailOn
+        ? "The wax seal breaks the second the new year begins. Read it yourself, or let it land in their inbox at midnight."
+        : "The wax seal breaks the second the new year begins. Open it yourself, or share the private link so they open it at midnight.",
     },
   ];
 
   const faqs: { q: string; a: React.ReactNode }[] = [
     {
       q: "When exactly does my letter open?",
-      a: `At 12:00 AM IST on January 1, ${year} — midnight between ${prevYear} and ${year}. If you're on the page when the countdown hits zero, the envelope unlocks right in front of you. Every email contains a private link that stays locked until then.`,
+      a: `At 12:00 AM IST on January 1, ${year} — midnight between ${prevYear} and ${year}. If you're on the page when the countdown hits zero, the envelope unlocks right in front of you. ${emailOn ? "Every email contains" : "Your private link contains"} the letter and stays locked until then.`,
     },
     {
       q: "Can I really not peek before midnight?",
@@ -84,15 +90,17 @@ export default async function HomePage() {
     },
     {
       q: "How will my recipient get it?",
-      a: "Add their email while writing and we'll send them a private sealed link straight away, or copy the link and send it on WhatsApp yourself. Either way, it stays locked until midnight.",
+      a: emailOn
+        ? "Add their email while writing and we'll send them a private sealed link straight away, or copy the link and send it on WhatsApp yourself. Either way, it stays locked until midnight."
+        : "After sealing, you'll get a private link to send them yourself — on WhatsApp or anywhere else. The letter stays locked until midnight.",
     },
     {
       q: "Is Dear 2027 really free?",
-      a: `Yes — completely. There's no payment, no checkout and no account. The Midnight envelope seals letters up to ${LIMITS.freeMessageChars} characters to one recipient for free. Share Dear 2027 with a friend and you also unlock all 5 designer envelopes, up to ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up to ${LIMITS.unlockedRecipients} recipient emails — still free.`,
+      a: `Yes — completely. There's no payment, no checkout and no account. The Midnight envelope seals letters up to ${LIMITS.freeMessageChars} characters to one recipient for free. Share Dear 2027 with a friend and you also unlock all 5 designer envelopes and up to ${unlockedChars} characters${emailOn ? ` and up to ${LIMITS.unlockedRecipients} recipient emails` : ""} — still free.`,
     },
     {
       q: "How do I unlock the other envelopes?",
-      a: `Pick a designer envelope while writing — or go past ${LIMITS.freeMessageChars} characters or add a second recipient — and a share panel appears. Send your invite to a friend on WhatsApp or copy it, tap "I've shared it", and everything unlocks on this device for ${UNLOCK_TTL_DAYS} days. Sharing is honor-based: we never track who you send it to.`,
+      a: `Pick a designer envelope while writing — or go past ${LIMITS.freeMessageChars} characters${emailOn ? " or add a second recipient" : ""} — and a share panel appears. Send your invite to a friend on WhatsApp or copy it, tap "I've shared it", and everything unlocks on this device for ${UNLOCK_TTL_DAYS} days. Sharing is honor-based: we never track who you send it to.`,
     },
     {
       q: "What if I miss midnight?",
@@ -103,8 +111,9 @@ export default async function HomePage() {
       a: (
         <>
           Letters stay private and are never shown publicly. Only a short wish you explicitly choose
-          to add appears on the Wall of Hopes. We store your letter, names and optional email to
-          deliver it, and keep only a hashed IP address to prevent spam. Read our{" "}
+          to add appears on the Wall of Hopes. We store your letter and the names you give us
+          {emailOn ? ", plus an optional email address if you ask us to deliver it" : ""}; we keep only a
+          hashed IP address to prevent spam. Read our{" "}
           <Link href="/privacy" className="link-gold">
             Privacy Policy
           </Link>{" "}
@@ -314,8 +323,8 @@ export default async function HomePage() {
             </div>
             <p className="max-w-sm text-sm leading-relaxed text-mist">
               Midnight is free forever. Share Dear 2027 with a friend to unlock Golden, Rosé, Emerald
-              &amp; Aurora — plus {LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters and up
-              to {LIMITS.unlockedRecipients} recipients, still free.
+              &amp; Aurora — plus {unlockedChars} characters
+              {emailOn ? ` and up to ${LIMITS.unlockedRecipients} recipients` : ""}, still free.
             </p>
           </div>
           <div className="relative mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
@@ -370,7 +379,7 @@ export default async function HomePage() {
                 "Midnight envelope (navy & starlight)",
                 `Letter up to ${LIMITS.freeMessageChars} characters`,
                 "Sealed private link — share on WhatsApp",
-                "Email delivery to one address",
+                ...(emailOn ? ["Email delivery to one address"] : []),
                 "Optional wish on the Wall of Hopes",
                 `Opens ${formatRevealHuman(year)}`,
               ].map((feature) => (
@@ -407,8 +416,8 @@ export default async function HomePage() {
             <ul className="relative mt-6 space-y-3 text-sm text-cream-dim">
               {[
                 "4 designer envelopes — Golden, Rosé, Emerald & Aurora",
-                `Letter up to ${LIMITS.unlockedMessageChars.toLocaleString("en-IN")} characters`,
-                `Send to up to ${LIMITS.unlockedRecipients} people at once`,
+                `Letter up to ${unlockedChars} characters`,
+                ...(emailOn ? [`Send to up to ${LIMITS.unlockedRecipients} people at once`] : []),
                 `Unlocked for ${UNLOCK_TTL_DAYS} days on your device`,
                 "Honor system — we never track who you share it with",
               ].map((feature) => (
